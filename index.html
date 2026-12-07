@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sharma General Store — Shop Software v1</title>
+<title>Sharma General Store — Shop Software v2</title>
 <style>
 *{box-sizing:border-box}body{font-family:system-ui,Arial,sans-serif;margin:0;background:#fdf6ec;color:#333}
 header{background:#8b5a2b;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
@@ -35,9 +35,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <body>
 <div id="app" style="display:none">
 <header>
-  <div><h1>Sharma General Store</h1><small>Shop Software v1 &middot; Main Bazaar Road, Anandpuri, Gujarat – 388001 &middot; +91 98765 43210</small></div>
+  <div><h1>Sharma General Store</h1><small>Shop Software v2 &middot; Main Bazaar Road, Anandpuri, Gujarat – 388001 &middot; +91 98765 43210</small></div>
   <div style="display:flex;gap:8px;align-items:center">
     <span id="whoami"></span>
+    <span id="bb_sync" title="Backbone not set up" style="color:#999;font-size:13px">☁️</span>
     <span id="bellWrap"><button id="bellBtn" title="Notifications">🔔 <span class="badge" id="bellBadge">0</span></button>
       <div id="bellDrop"></div></span>
     <button id="lockBtn" class="ghost" style="color:#333">Lock</button>
@@ -120,6 +121,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
     <div><label>Role</label><select id="newRole"><option value="staff">Staff (cashier/helper)</option><option value="owner">Owner</option></select></div>
     <div><label>Password</label><input id="newPass" type="password"></div></div>
     <button id="addUserBtn">Add login</button><div id="userMsg"></div>
+    <h3>☁️ Backbone — record book (Google Sheet)</h3>
+    <p class="muted">Optional: connect this software to its Google Sheet backbone. Local storage stays the working copy; the backbone is the shared/cloud copy. Paste the Apps Script web app URL (ending in /exec) and its shop key. Leave both empty to keep the software fully offline.</p>
+    <label>Backbone URL</label><input id="bb_url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+    <label>Shop key (token)</label><input id="bb_token" type="password" placeholder="Shop key — entered once per device, stored locally" autocomplete="off">
+    <p style="margin-top:8px"><button class="secondary" id="bb_save">⬆️ Save to backbone now</button> <button class="secondary" id="bb_load">⬇️ Load from backbone</button> <button class="secondary" id="bb_test">🔌 Test connection</button></p>
+    <p class="muted" id="bb_status">Backbone not set up.</p>
     <h3>Backup &amp; restore (local only)</h3>
     <button id="dlBackupBtn">Download backup (JSON)</button>
     <button id="showBackupBtn" class="secondary">Show backup text</button>
@@ -133,7 +140,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 
 <div id="gate" style="max-width:420px;margin:60px auto;padding:20px;background:#fff;border-radius:10px;border:1px solid #e5d5bd">
   <h2 style="text-align:center">Sharma General Store</h2>
-  <p class="muted" style="text-align:center">Shop Software v1 — local only, no internet needed</p>
+  <p class="muted" style="text-align:center">Shop Software v2 — record book (backbone) in Settings</p>
+  <div id="keyBox" style="display:none">
+    <h3>Enter the shop key</h3>
+    <p class="muted">This device has a backbone (cloud copy) set up but no shop key yet. Enter the key once; it is stored only on this device.</p>
+    <label>Shop key</label><input id="keyInput" type="password" placeholder="Shop key">
+    <button id="keyBtn" style="width:100%">Connect</button>
+  </div>
+  <div id="bbUnreach" style="display:none"><div class="alert">Backbone (cloud copy) could not be reached. Using this device's copy. Check the internet and try again, or continue offline.</div><button id="bbRetryBtn" class="secondary" style="width:100%">Try again</button></div>
   <div id="setupBox" style="display:none">
     <h3>Create the owner login (one time only)</h3>
     <label>Owner name</label><input id="suOwner" value="Ramesh Sharma">
@@ -153,10 +167,28 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
   <div id="gateMsg"></div>
 </div>
 
+<div id="pinModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100">
+  <div style="max-width:320px;margin:120px auto;background:#fff;border-radius:10px;padding:18px">
+    <h3>Owner PIN required</h3>
+    <p class="muted" id="pinModalText"></p>
+    <label>Owner PIN</label><input id="pinModalInput" type="password" inputmode="numeric" placeholder="Enter owner PIN">
+    <div><button id="pinModalOk">Approve</button> <button id="pinModalCancel" class="secondary">Cancel</button></div>
+    <div id="pinModalMsg"></div>
+  </div>
+</div>
+<div id="qtyModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100">
+  <div style="max-width:320px;margin:120px auto;background:#fff;border-radius:10px;padding:18px">
+    <h3>Add to stock</h3>
+    <p class="muted" id="qtyModalText"></p>
+    <label>How many to add?</label><input id="qtyModalInput" type="number" min="0" step="0.01" placeholder="Quantity">
+    <div><button id="qtyModalOk">Add</button> <button id="qtyModalCancel" class="secondary">Cancel</button></div>
+  </div>
+</div>
 <div id="printArea"></div>
 <script>
 "use strict";
-/* Sharma General Store — Shop Software v1. LOCAL ONLY. No network calls. */
+/* Sharma General Store — Shop Software v2. Local-first; backbone (Google Sheet)
+   sync when a backbone URL + shop key are set in Settings. Token never baked in. */
 var LS_KEY="sharmaGeneralStore";
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
 function r2(n){return Math.round((+n||0)*100)/100;}
@@ -176,7 +208,7 @@ function hashPass(pw,s){
 }
 function defaultState(){
   return {shop:{name:"Sharma General Store",address:"Main Bazaar Road, Anandpuri, Gujarat – 388001",phones:"+91 98765 43210",email:"sharma.general.store.demo@example.com",owner:"Ramesh Sharma"},
-  settings:{discountLimit:100,lowStock:5,pinHash:"",pinSalt:""},
+  settings:{discountLimit:100,lowStock:5,pinHash:"",pinSalt:"",backboneUrl:"",backboneToken:""},
   users:[],products:[
     {id:uid(),name:"Basmati Rice",brand:"India Gate",pack:"1 kg",mrp:120,purchasePrice:95,qty:50},
     {id:uid(),name:"Toor Dal",brand:"Tata Sampann",pack:"1 kg",mrp:165,purchasePrice:135,qty:40},
@@ -193,9 +225,9 @@ function defaultState(){
   ],
   customers:[],bills:[],suppliers:[],supplierTxns:[],expenses:[],counters:{}};
 }
-var S=null, currentUser=null, draftItems=[], editingBillId=null, orderFilter="all", listShow={};
+var S=null, currentUser=null, draftItems=[], editingBillId=null, orderFilter="all", listShow={}, _pinCb=null, _qtyTarget=null;
 function load(){try{var raw=localStorage.getItem(LS_KEY);if(raw){S=JSON.parse(raw);return;}}catch(e){}S=defaultState();save();}
-function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));return true;}catch(e){return false;}}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));scheduleBackboneSave();return true;}catch(e){return false;}}
 function isOwner(){return currentUser&&currentUser.role==="owner";}
 var ALL_TABS=["Billing","Orders","TodaysBills","Stock","Suppliers","Customers","Reports","Settings"];
 var TAB_LABEL={Billing:"Billing",Orders:"Orders",TodaysBills:"Today's Bills",Stock:"Stock",Suppliers:"Suppliers",Customers:"Customers",Reports:"Reports",Settings:"Settings"};
@@ -250,9 +282,10 @@ function doSetup(){
     save();currentUser=S.users[0];showApp();
   });
 }
-function doLogin(){
+async function doLogin(){
   var user=document.getElementById("liUser").value.trim().toLowerCase();
   var pw=document.getElementById("liPass").value;
+  try{await refreshUsersFromBackbone();}catch(e){}
   var u=S.users.find(function(x){return x.username===user;});
   if(!u)return gateMsg("Wrong username or password.");
   hashPass(pw,u.salt).then(function(h){
@@ -274,11 +307,11 @@ function renderBillItems(){
   var tb=document.getElementById("billItems");tb.innerHTML="";
   draftItems.forEach(function(it,i){
     var tr=document.createElement("tr");
-    tr.innerHTML="<td>"+esc(it.name)+"</td><td><input type='number' min='0' step='0.01' value='"+it.qty+"' data-i='"+i+"' data-f='qty' style='width:70px'></td><td>"+it.mrp.toFixed(2)+"</td><td><input type='number' min='0' step='0.01' value='"+it.rate+"' data-i='"+i+"' data-f='rate' style='width:80px'></td><td><input type='number' min='0' step='0.01' value='"+it.discount+"' data-i='"+i+"' data-f='discount' style='width:70px'></td><td class='itTotal'>"+r2(it.qty*it.rate-it.discount).toFixed(2)+"</td><td><button class='danger' data-del='"+i+"'>✕</button></td>";
+    tr.innerHTML="<td>"+(it.productId?esc(it.name):"<input type='text' value='"+esc(it.name)+"' data-i='"+i+"' data-f='name' placeholder='Item name' style='width:110px'>")+"</td><td><input type='number' min='0' step='0.01' value='"+it.qty+"' data-i='"+i+"' data-f='qty' style='width:70px'></td><td>"+it.mrp.toFixed(2)+"</td><td><input type='number' min='0' step='0.01' value='"+it.rate+"' data-i='"+i+"' data-f='rate' style='width:80px'></td><td><input type='number' min='0' step='0.01' value='"+it.discount+"' data-i='"+i+"' data-f='discount' style='width:70px'></td><td class='itTotal'>"+r2(it.qty*it.rate-it.discount).toFixed(2)+"</td><td><button class='danger' data-del='"+i+"'>✕</button></td>";
     tb.appendChild(tr);
   });
   tb.querySelectorAll("input").forEach(function(inp){
-    inp.onchange=function(){var i=+inp.dataset.i,f=inp.dataset.f;draftItems[i][f]=Math.max(0,+inp.value||0);renderBillItems();};
+    inp.onchange=function(){var i=+inp.dataset.i,f=inp.dataset.f;if(f==="name"){draftItems[i].name=inp.value;}else{draftItems[i][f]=Math.max(0,+inp.value||0);}renderBillItems();};
   });
   tb.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){draftItems.splice(+b.dataset.del,1);renderBillItems();};});
   var t=billTotal();
@@ -299,9 +332,12 @@ function nextBillNo(dateStr){
 }
 function checkPinIfNeeded(totalDisc,cb){
   if(totalDisc<=+S.settings.discountLimit)return cb(true);
-  var pin=window.prompt("Discount ₹"+totalDisc.toFixed(2)+" is above the limit ₹"+(+S.settings.discountLimit).toFixed(2)+". Enter owner PIN:");
-  if(pin==null)return cb(false);
-  hashPass(pin,S.settings.pinSalt).then(function(h){cb(h===S.settings.pinHash);});
+  _pinCb=cb;
+  document.getElementById("pinModalText").textContent="Discount ₹"+totalDisc.toFixed(2)+" is above the limit ₹"+(+S.settings.discountLimit).toFixed(2)+". Owner approval needed.";
+  document.getElementById("pinModalInput").value="";
+  document.getElementById("pinModalMsg").innerHTML="";
+  document.getElementById("pinModal").style.display="block";
+  document.getElementById("pinModalInput").focus();
 }
 function saveBill(){
   var msg=document.getElementById("billMsg");
@@ -418,8 +454,12 @@ function renderStock(){
   },"stock");
   el.querySelectorAll("[data-more]").forEach(function(btn){btn.onclick=function(){listShow[btn.dataset.more]=(listShow[btn.dataset.more]||4)+10;renderStock();};});
   el.querySelectorAll("[data-addqty]").forEach(function(btn){btn.onclick=function(){
-    var q=+window.prompt("How many to add to stock?")||0;if(q<=0)return;
-    var p=S.products.find(function(x){return x.id===btn.dataset.addqty;});p.qty=r2(p.qty+q);save();renderStock();
+    var p=S.products.find(function(x){return x.id===btn.dataset.addqty;});
+    _qtyTarget=p;
+    document.getElementById("qtyModalText").textContent="Add stock for "+p.name+" (now "+p.qty+").";
+    document.getElementById("qtyModalInput").value="";
+    document.getElementById("qtyModal").style.display="block";
+    document.getElementById("qtyModalInput").focus();
   };});
   el.querySelectorAll("[data-delprod]").forEach(function(btn){btn.onclick=function(){
     if(!confirm("Delete this product?"))return;
@@ -512,6 +552,7 @@ function renderSettings(){
   document.getElementById("setDisc").value=S.settings.discountLimit;
   document.getElementById("setLow").value=S.settings.lowStock;
   document.getElementById("setPin").value="";
+  if(document.getElementById("bb_url")){document.getElementById("bb_url").value=S.settings.backboneUrl||"";document.getElementById("bb_token").value=S.settings.backboneToken||"";bbRenderSync();}
   var ul=document.getElementById("userList");
   ul.innerHTML=S.users.map(function(u){
     return '<div>'+esc(u.username)+' ('+esc(u.role)+') '+(u.username!==currentUser.username?'<button class="danger" data-deluser="'+esc(u.username)+'">Delete</button>':" (you)")+'</div>';
@@ -539,6 +580,49 @@ function restoreFromText(txt){
   msg.innerHTML='<div class="ok">Backup restored: '+obj.bills.length+' bills, '+obj.customers.length+' customers, '+obj.products.length+' products.</div>';
   renderSettings();return true;
 }
+/* ---------- Backbone (Google Sheet via Apps Script) ---------- */
+/* Local storage stays the working copy; the backbone is the shared/cloud copy.
+   Config lives in settings.backboneUrl / settings.backboneToken. Token never baked in. */
+var RETIRED_DUMMY_URLS=[]; /* retired test backbone URLs; a device pointing at one wipes local state on boot */
+var _bbTimer=null,_bbApplying=false,_bbLastSync="";
+function bbConfigured(){var st=S.settings||{};return !!(String(st.backboneUrl||"").trim()&&String(st.backboneToken||"").trim());}
+function bbEndpoint(){var st=S.settings||{};return String(st.backboneUrl||"").trim()+"?token="+encodeURIComponent(String(st.backboneToken||"").trim());}
+function bbSetStatus(t){var el=document.getElementById("bb_status");if(el)el.textContent=t;}
+function bbRenderSync(){var ic=document.getElementById("bb_sync");if(!ic)return;if(!bbConfigured()){ic.textContent="☁️";ic.style.color="#999";ic.title="Backbone not set up";return;}ic.style.color="#2e7d32";ic.textContent="☁️✓";ic.title=_bbLastSync?("Backbone — last synced "+_bbLastSync):"Backbone set up — not synced yet this session";}
+function bbNowTime(){return new Date().toLocaleTimeString();}
+function bbReadFields(){if(document.getElementById("bb_url"))S.settings.backboneUrl=document.getElementById("bb_url").value.trim();if(document.getElementById("bb_token"))S.settings.backboneToken=document.getElementById("bb_token").value.trim();}
+function scheduleBackboneSave(){if(_bbApplying||!bbConfigured())return;if(_bbTimer)clearTimeout(_bbTimer);_bbTimer=setTimeout(function(){_bbTimer=null;backboneSave();},2000);}
+async function backboneSave(){if(!bbConfigured())return false;try{var r=await fetch(bbEndpoint(),{method:"POST",redirect:"follow",headers:{"Content-Type":"text/plain"},body:JSON.stringify(S)});var j=await r.json();if(!j||!j.ok){bbSetStatus("Backbone save failed: "+(j&&j.error?j.error:"bad reply"));return false;}_bbLastSync=bbNowTime();bbSetStatus("Saved to backbone ✓ at "+_bbLastSync+(j.savedAt?" (server: "+j.savedAt+")":"")+".");alert("Saved to backbone ✓ at "+_bbLastSync+".");bbRenderSync();return true;}catch(e){bbSetStatus("Backbone save failed: "+(e&&e.message?e.message:e));return false;}}
+async function backboneLoad(){bbReadFields();if(!bbConfigured()){alert("Set the backbone URL and shop key first.");return;}if(!confirm("This will replace the data on this screen with the data from the backbone. Your current screen data will be overwritten. Continue?"))return;try{var r=await fetch(bbEndpoint(),{method:"GET",redirect:"follow"});var j=await r.json();if(!j||!j.ok||!validateBackup(j.state)){alert("The backbone data is not a valid shop backup — nothing was changed.");return;}var prev=S;_bbApplying=true;S=j.state;try{save();}catch(e){S=prev;_bbApplying=false;alert("The backbone data could not be saved on this device (storage full?) — nothing was changed.");return;}_bbApplying=false;_bbLastSync=bbNowTime();bbSetStatus("Loaded from backbone ✓ at "+_bbLastSync+" — "+S.customers.length+" customers, "+S.bills.length+" bills.");alert("Loaded from backbone ✓ — "+S.customers.length+" customers, "+S.bills.length+" bills.");bbRenderSync();renderSettings();}catch(e){alert("Could not load from backbone: "+(e&&e.message?e.message:e));}}
+async function backboneTest(){bbReadFields();if(!bbConfigured()){bbSetStatus("Backbone URL and shop key are not set.");bbRenderSync();return;}try{var r=await fetch(bbEndpoint(),{method:"GET",redirect:"follow"});var j=await r.json();if(!j||!j.ok){bbSetStatus("Backbone test failed: "+(j&&j.error?j.error:"bad reply"));return;}var st=j.state||{};bbSetStatus("Connected ✓ — backbone has "+((st.customers||[]).length)+" customers, "+((st.bills||[]).length)+" bills.");alert("Connected ✓ — backbone has "+((st.customers||[]).length)+" customers, "+((st.bills||[]).length)+" bills.");}catch(e){bbSetStatus("Backbone test failed: "+(e&&e.message?e.message:e));}bbRenderSync();}
+async function refreshUsersFromBackbone(){
+  if(!bbConfigured())return false;
+  var r=await fetch(bbEndpoint(),{method:"GET",redirect:"follow"});
+  var j=await r.json();
+  if(!j||!j.ok||!j.state||!Array.isArray(j.state.users)||!j.state.users.length)return false;
+  S.users=j.state.users;
+  if(currentUser&&!S.users.some(function(u){return u.username===currentUser.username;})){currentUser=null;showGate();}
+  _bbApplying=true;save();_bbApplying=false;return true;
+}
+async function boot(){
+  load();
+  if(S.settings&&RETIRED_DUMMY_URLS.indexOf(String(S.settings.backboneUrl||"").trim())>-1){
+    try{localStorage.removeItem(LS_KEY);}catch(e){}
+    S=defaultState();currentUser=null;
+    alert("This device was pointing at a retired test backbone. Local data was reset to a clean state.");
+  }
+  if(bbConfigured()){
+    try{
+      var r=await fetch(bbEndpoint(),{method:"GET",redirect:"follow"});
+      var j=await r.json();
+      if(j&&j.ok&&validateBackup(j.state)){_bbApplying=true;S=j.state;save();_bbApplying=false;_bbLastSync=bbNowTime();}
+      else{document.getElementById("bbUnreach").style.display="block";}
+    }catch(e){document.getElementById("bbUnreach").style.display="block";}
+  }
+  if(S.settings&&S.settings.backboneUrl&&!S.settings.backboneToken){document.getElementById("keyBox").style.display="block";}
+  bbRenderSync();
+  showGate();
+}
 /* ---------- Notifications ---------- */
 function updateBell(){
   var notes=[];
@@ -553,7 +637,6 @@ function updateBell(){
 }
 /* ---------- Wiring ---------- */
 function init(){
-  load();
   document.getElementById("setupBtn").onclick=doSetup;
   document.getElementById("loginBtn").onclick=doLogin;
   document.getElementById("liPass").addEventListener("keydown",function(e){if(e.key==="Enter")doLogin();});
@@ -575,9 +658,6 @@ function init(){
   document.getElementById("bPaid").addEventListener("input",renderBillItems);
   document.getElementById("addItemBtn").onclick=function(){
     draftItems.push({productId:null,name:"",qty:1,mrp:0,rate:0,discount:0});
-    // free-text row: prompt for a product name not in stock
-    var nm=window.prompt("Item name (leave blank to pick from search instead):");
-    if(nm){draftItems[draftItems.length-1].name=nm;}
     renderBillItems();
   };
   document.getElementById("saveBillBtn").onclick=saveBill;
@@ -636,7 +716,34 @@ function init(){
     var f=this.files[0];if(!f)return;
     var r=new FileReader();r.onload=function(){restoreFromText(r.result);};r.readAsText(f);
   });
-  showGate();
+  document.getElementById("bb_save").onclick=function(){bbReadFields();save();backboneSave();};
+  document.getElementById("bb_load").onclick=backboneLoad;
+  document.getElementById("bb_test").onclick=backboneTest;
+  document.getElementById("keyBtn").onclick=function(){
+    var k=document.getElementById("keyInput").value.trim();
+    if(!k)return gateMsg("Enter the shop key.");
+    S.settings.backboneToken=k;
+    try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){}
+    document.getElementById("keyBox").style.display="none";
+    boot();
+  };
+  document.getElementById("bbRetryBtn").onclick=function(){document.getElementById("bbUnreach").style.display="none";boot();};
+  document.getElementById("pinModalOk").onclick=function(){
+    var pin=document.getElementById("pinModalInput").value;
+    hashPass(pin,S.settings.pinSalt).then(function(h){
+      if(h===S.settings.pinHash){document.getElementById("pinModal").style.display="none";var cb=_pinCb;_pinCb=null;cb(true);}
+      else{document.getElementById("pinModalMsg").innerHTML='<div class="alert">Wrong PIN.</div>';}
+    });
+  };
+  document.getElementById("pinModalCancel").onclick=function(){document.getElementById("pinModal").style.display="none";var cb=_pinCb;_pinCb=null;if(cb)cb(false);};
+  document.getElementById("qtyModalOk").onclick=function(){
+    var q=+document.getElementById("qtyModalInput").value||0;
+    document.getElementById("qtyModal").style.display="none";
+    if(q>0&&_qtyTarget){_qtyTarget.qty=r2(_qtyTarget.qty+q);save();renderStock();}
+    _qtyTarget=null;
+  };
+  document.getElementById("qtyModalCancel").onclick=function(){document.getElementById("qtyModal").style.display="none";_qtyTarget=null;};
+  boot();
 }
 if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",init);}else{init();}
 </script>
