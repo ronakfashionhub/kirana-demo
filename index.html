@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sharma General Store — Shop Software v1</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,Arial,sans-serif;margin:0;background:#fdf6ec;color:#333}
+header{background:#8b5a2b;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+header h1{font-size:20px;margin:0}header small{opacity:.85}
+nav{display:flex;gap:6px;background:#6b4423;padding:8px 12px;flex-wrap:wrap}
+nav button{background:#a9743f;color:#fff;border:0;padding:8px 12px;border-radius:6px;cursor:pointer}
+nav button.active{background:#fff;color:#6b4423;font-weight:700}
+main{padding:16px;max-width:1000px;margin:auto}
+section{display:none}section.active{display:block}
+.card{background:#fff;border:1px solid #e5d5bd;border-radius:8px;padding:14px;margin-bottom:14px}
+input,select,textarea{padding:8px;border:1px solid #ccc;border-radius:6px;width:100%;margin:4px 0}
+label{font-size:13px;font-weight:600}
+button{padding:9px 14px;border:0;border-radius:6px;background:#8b5a2b;color:#fff;cursor:pointer;margin:4px 2px}
+button.secondary{background:#777}button.danger{background:#b3261e}button.ghost{background:#eee;color:#333}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid #eee;padding:6px;text-align:left}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:160px}
+.badge{background:#c0392b;color:#fff;border-radius:50%;padding:1px 7px;font-size:12px}
+.alert{background:#fdecea;border:1px solid #f5c6cb;color:#721c24;padding:10px;border-radius:6px;margin-bottom:10px}
+.ok{background:#eaf7ea;border:1px solid #b5dfb5;color:#1e5c1e;padding:10px;border-radius:6px;margin-bottom:10px}
+.muted{color:#777;font-size:13px}
+#bellWrap{position:relative}#bellDrop{position:absolute;right:0;top:36px;background:#fff;color:#333;border:1px solid #ccc;border-radius:8px;width:300px;padding:10px;display:none;z-index:50;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+#bellDrop a{color:#8b5a2b}
+@media print{body>*{display:none!important}#printArea{display:block!important;position:absolute;top:0;left:0;width:100%}}
+#printArea{display:none}
+.bill{max-width:420px;margin:auto;font-size:14px}
+.bill h2,.bill p{text-align:center;margin:4px 0}
+</style>
+</head>
+<body>
+<div id="app" style="display:none">
+<header>
+  <div><h1>Sharma General Store</h1><small>Shop Software v1 &middot; Main Bazaar Road, Anandpuri, Gujarat – 388001 &middot; +91 98765 43210</small></div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span id="whoami"></span>
+    <span id="bellWrap"><button id="bellBtn" title="Notifications">🔔 <span class="badge" id="bellBadge">0</span></button>
+      <div id="bellDrop"></div></span>
+    <button id="lockBtn" class="ghost" style="color:#333">Lock</button>
+  </div>
+</header>
+<nav id="tabs"></nav>
+<main>
+  <section id="tab-Billing" class="active"><div class="card">
+    <h2>Billing</h2>
+    <div class="row"><div><label>Customer name</label><input id="bCustName" list="custList" placeholder="Customer name"><datalist id="custList"></datalist></div>
+    <div><label>Phone</label><input id="bCustPhone" placeholder="Phone"></div>
+    <div><label>Date</label><input id="bDate" type="date"></div></div>
+    <label>Search product (type name, tap to add)</label>
+    <input id="prodSearch" placeholder="Search product by name…">
+    <div id="prodResults"></div>
+    <table><thead><tr><th>Product</th><th>Qty</th><th>MRP</th><th>Rate</th><th>Disc ₹</th><th>Total</th><th></th></tr></thead>
+    <tbody id="billItems"></tbody></table>
+    <button id="addItemBtn">+ Add item</button>
+    <div class="row"><div><label>Amount paid ₹</label><input id="bPaid" type="number" min="0" step="0.01" value="0"></div>
+    <div><label>Total ₹</label><input id="bTotal" readonly></div>
+    <div><label>Balance (credit/udhaar) ₹</label><input id="bBalance" readonly></div></div>
+    <div id="billMsg"></div>
+    <button id="saveBillBtn">Save bill</button>
+    <button id="printBillBtn" class="secondary">Print bill only</button>
+    <span class="muted" id="billNoLabel"></span>
+  </div></section>
+
+  <section id="tab-Orders"><div class="card"><h2>Orders / All Bills</h2>
+    <div><button data-f="all">All</button><button data-f="Paid">Paid</button><button data-f="Partial">Partially paid</button><button data-f="Unpaid">Unpaid</button></div>
+    <div id="ordersList"></div></div></section>
+
+  <section id="tab-TodaysBills"><div class="card"><h2>Today's Bills</h2>
+    <label>Pick a date</label><input id="dayPick" type="date">
+    <div id="dayBills"></div></div></section>
+
+  <section id="tab-Stock"><div class="card"><h2>Stock</h2><div id="lowStockAlert"></div>
+    <div class="row"><div><label>Product name</label><input id="sName"></div>
+    <div><label>Brand</label><input id="sBrand"></div>
+    <div><label>Pack size</label><input id="sPack" placeholder="e.g. 1 kg, 500 ml"></div></div>
+    <div class="row"><div><label>MRP ₹</label><input id="sMrp" type="number" min="0" step="0.01"></div>
+    <div><label>Purchase price ₹</label><input id="sPrice" type="number" min="0" step="0.01"></div>
+    <div><label>Quantity in stock</label><input id="sQty" type="number" min="0" step="0.01"></div></div>
+    <button id="addStockBtn">Add / update product</button>
+    <div id="stockList"></div></div></section>
+
+  <section id="tab-Suppliers"><div class="card"><h2>Suppliers</h2>
+    <div class="row"><div><label>Supplier name</label><input id="supName"></div>
+    <div><label>Phone</label><input id="supPhone"></div></div>
+    <button id="addSupBtn">Add supplier</button>
+    <div id="supList"></div>
+    <h3>Record supplier bill / payment</h3>
+    <div class="row"><div><label>Supplier</label><select id="supSel"></select></div>
+    <div><label>Type</label><select id="supType"><option value="bill">Bill (we owe)</option><option value="payment">Payment (we paid)</option></select></div>
+    <div><label>Amount ₹</label><input id="supAmt" type="number" min="0" step="0.01"></div>
+    <div><label>Note</label><input id="supNote"></div></div>
+    <button id="addSupTxnBtn">Save</button><div id="supMsg"></div>
+  </div></section>
+
+  <section id="tab-Customers"><div class="card"><h2>Customers (Credit Book / Udhaar)</h2>
+    <div id="custListDiv"></div><div id="custProfile"></div></div></section>
+
+  <section id="tab-Reports"><div class="card"><h2>Reports</h2>
+    <div class="row"><div><label>Range</label><select id="repRange">
+      <option value="day">Daily</option><option value="month">Monthly</option><option value="quarter">Quarterly</option><option value="half">6-month</option><option value="year">Yearly</option><option value="custom">Date-to-date</option></select></div>
+    <div><label>From</label><input id="repFrom" type="date"></div>
+    <div><label>To</label><input id="repTo" type="date"></div></div>
+    <button id="runRepBtn">Show report</button>
+    <div id="repOut"></div></div></section>
+
+  <section id="tab-Settings"><div class="card"><h2>Settings</h2>
+    <div class="row"><div><label>Shop name (as printed on bill)</label><input id="setName"></div>
+    <div><label>Phones</label><input id="setPhones"></div></div>
+    <label>Address (as printed on bill)</label><textarea id="setAddr"></textarea>
+    <div class="row"><div><label>Discount limit ₹ (above this needs owner PIN)</label><input id="setDisc" type="number" min="0" step="0.01"></div>
+    <div><label>Low-stock level</label><input id="setLow" type="number" min="0" step="1"></div></div>
+    <div class="row"><div><label>Set / change owner PIN (4–6 digits)</label><input id="setPin" type="password" placeholder="Enter new PIN"></div></div>
+    <button id="saveSetBtn">Save settings</button><div id="setMsg"></div>
+    <h3>Manage logins</h3><div id="userList"></div>
+    <div class="row"><div><label>New username</label><input id="newUser"></div>
+    <div><label>Role</label><select id="newRole"><option value="staff">Staff (cashier/helper)</option><option value="owner">Owner</option></select></div>
+    <div><label>Password</label><input id="newPass" type="password"></div></div>
+    <button id="addUserBtn">Add login</button><div id="userMsg"></div>
+    <h3>Backup &amp; restore (local only)</h3>
+    <button id="dlBackupBtn">Download backup (JSON)</button>
+    <button id="showBackupBtn" class="secondary">Show backup text</button>
+    <textarea id="backupText" rows="4" placeholder="Backup JSON appears here, or paste a backup here to restore"></textarea>
+    <button id="restoreBtn">Restore from pasted text</button>
+    <label>Or restore from file</label><input id="restoreFile" type="file" accept=".json,application/json">
+    <div id="backupMsg"></div>
+  </div></section>
+</main>
+</div>
+
+<div id="gate" style="max-width:420px;margin:60px auto;padding:20px;background:#fff;border-radius:10px;border:1px solid #e5d5bd">
+  <h2 style="text-align:center">Sharma General Store</h2>
+  <p class="muted" style="text-align:center">Shop Software v1 — local only, no internet needed</p>
+  <div id="setupBox" style="display:none">
+    <h3>Create the owner login (one time only)</h3>
+    <label>Owner name</label><input id="suOwner" value="Ramesh Sharma">
+    <label>Username</label><input id="suUser" value="ramesh">
+    <label>Password</label><input id="suPass" type="password" placeholder="Choose a password">
+    <label>Confirm password</label><input id="suPass2" type="password">
+    <label>Owner PIN for discount approval (4–6 digits)</label><input id="suPin" type="password" placeholder="e.g. 2468">
+    <button id="setupBtn" style="width:100%">Create owner login</button>
+    <p class="muted">No default password or PIN is shipped. Set both now; you can change them later in Settings.</p>
+  </div>
+  <div id="loginBox" style="display:none">
+    <h3>Login</h3>
+    <label>Username</label><input id="liUser" placeholder="Username">
+    <label>Password</label><input id="liPass" type="password" placeholder="Password">
+    <button id="loginBtn" style="width:100%">Login</button>
+  </div>
+  <div id="gateMsg"></div>
+</div>
+
+<div id="printArea"></div>
+<script>
+"use strict";
+/* Sharma General Store — Shop Software v1. LOCAL ONLY. No network calls. */
+var LS_KEY="sharmaGeneralStore";
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+function r2(n){return Math.round((+n||0)*100)/100;}
+function todayStr(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function uid(){return "id"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function salt(){return Math.random().toString(36).slice(2,12)+Date.now().toString(36);}
+function fallbackHash(pw,s){var h=5381;var str=s+"::"+pw;for(var i=0;i<str.length;i++){h=((h<<5)+h+str.charCodeAt(i))>>>0;}return "fb1:"+h.toString(16);}
+function hashPass(pw,s){
+  try{
+    if(window.crypto&&window.crypto.subtle&&window.crypto.subtle.digest){
+      return window.crypto.subtle.digest("SHA-256",new TextEncoder().encode(s+"::"+pw)).then(function(buf){
+        return "sha256:"+Array.prototype.map.call(new Uint8Array(buf),function(b){return ("0"+b.toString(16)).slice(-2);}).join("");
+      });
+    }
+  }catch(e){}
+  return Promise.resolve(fallbackHash(pw,s));
+}
+function defaultState(){
+  return {shop:{name:"Sharma General Store",address:"Main Bazaar Road, Anandpuri, Gujarat – 388001",phones:"+91 98765 43210",email:"sharma.general.store.demo@example.com",owner:"Ramesh Sharma"},
+  settings:{discountLimit:100,lowStock:5,pinHash:"",pinSalt:""},
+  users:[],products:[
+    {id:uid(),name:"Basmati Rice",brand:"India Gate",pack:"1 kg",mrp:120,purchasePrice:95,qty:50},
+    {id:uid(),name:"Toor Dal",brand:"Tata Sampann",pack:"1 kg",mrp:165,purchasePrice:135,qty:40},
+    {id:uid(),name:"Sunflower Oil",brand:"Fortune",pack:"1 L",mrp:155,purchasePrice:128,qty:30},
+    {id:uid(),name:"Sugar",brand:"Local",pack:"1 kg",mrp:45,purchasePrice:38,qty:60},
+    {id:uid(),name:"Tea Powder",brand:"Tata Tea",pack:"250 g",mrp:140,purchasePrice:112,qty:25},
+    {id:uid(),name:"Biscuits",brand:"Parle-G",pack:"200 g",mrp:30,purchasePrice:24,qty:80},
+    {id:uid(),name:"Bath Soap",brand:"Lux",pack:"100 g",mrp:42,purchasePrice:33,qty:45},
+    {id:uid(),name:"Shampoo",brand:"Clinic Plus",pack:"175 ml",mrp:110,purchasePrice:88,qty:20},
+    {id:uid(),name:"Toothpaste",brand:"Colgate",pack:"100 g",mrp:95,purchasePrice:76,qty:35},
+    {id:uid(),name:"Cold Drink",brand:"Coca-Cola",pack:"750 ml",mrp:40,purchasePrice:32,qty:48},
+    {id:uid(),name:"Turmeric Powder",brand:"MDH",pack:"100 g",mrp:35,purchasePrice:27,qty:55},
+    {id:uid(),name:"Salt",brand:"Tata Salt",pack:"1 kg",mrp:28,purchasePrice:22,qty:70}
+  ],
+  customers:[],bills:[],suppliers:[],supplierTxns:[],expenses:[],counters:{}};
+}
+var S=null, currentUser=null, draftItems=[], editingBillId=null, orderFilter="all", listShow={};
+function load(){try{var raw=localStorage.getItem(LS_KEY);if(raw){S=JSON.parse(raw);return;}}catch(e){}S=defaultState();save();}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));return true;}catch(e){return false;}}
+function isOwner(){return currentUser&&currentUser.role==="owner";}
+var ALL_TABS=["Billing","Orders","TodaysBills","Stock","Suppliers","Customers","Reports","Settings"];
+var TAB_LABEL={Billing:"Billing",Orders:"Orders",TodaysBills:"Today's Bills",Stock:"Stock",Suppliers:"Suppliers",Customers:"Customers",Reports:"Reports",Settings:"Settings"};
+function visibleTabs(){return isOwner()?ALL_TABS:["Billing","Orders","TodaysBills","Stock"];}
+function renderTabs(){
+  var nav=document.getElementById("tabs");nav.innerHTML="";
+  visibleTabs().forEach(function(t){
+    var b=document.createElement("button");b.textContent=TAB_LABEL[t];b.dataset.tab=t;
+    b.onclick=function(){showTab(t);};
+    nav.appendChild(b);
+  });
+  showTab("Billing");
+}
+function showTab(t){
+  document.querySelectorAll("nav button").forEach(function(b){b.classList.toggle("active",b.dataset.tab===t);});
+  document.querySelectorAll("main section").forEach(function(s){s.classList.remove("active");});
+  var el=document.getElementById("tab-"+t);if(el)el.classList.add("active");
+  if(t==="Orders")renderOrders();if(t==="TodaysBills")renderDayBills();if(t==="Stock")renderStock();
+  if(t==="Suppliers")renderSuppliers();if(t==="Customers")renderCustomers();if(t==="Reports")runReport();
+  if(t==="Settings")renderSettings();if(t==="Billing")renderBillItems();
+}
+function gateMsg(html,ok){var el=document.getElementById("gateMsg");el.innerHTML=html?('<div class="'+(ok?"ok":"alert")+'">'+html+"</div>"):"";}
+function showGate(){
+  document.getElementById("app").style.display="none";
+  document.getElementById("gate").style.display="block";
+  var hasUsers=S.users&&S.users.length>0;
+  document.getElementById("setupBox").style.display=hasUsers?"none":"block";
+  document.getElementById("loginBox").style.display=hasUsers?"block":"none";
+  gateMsg("");
+}
+function showApp(){
+  document.getElementById("gate").style.display="none";
+  document.getElementById("app").style.display="block";
+  document.getElementById("whoami").textContent=esc(currentUser.username)+" ("+currentUser.role+")";
+  renderTabs();updateBell();refreshCustDatalist();
+  document.getElementById("bDate").value=todayStr();
+  document.getElementById("dayPick").value=todayStr();
+}
+function doSetup(){
+  var owner=document.getElementById("suOwner").value.trim()||"Ramesh Sharma";
+  var user=document.getElementById("suUser").value.trim().toLowerCase();
+  var p1=document.getElementById("suPass").value,p2=document.getElementById("suPass2").value;
+  var pin=document.getElementById("suPin").value.trim();
+  if(!user)return gateMsg("Enter a username.");
+  if(p1.length<4)return gateMsg("Password must be at least 4 characters.");
+  if(p1!==p2)return gateMsg("Passwords do not match.");
+  if(!/^\d{4,6}$/.test(pin))return gateMsg("Set an owner PIN of 4–6 digits (needed to approve discounts above the limit).");
+  var s1=salt(),s2=salt();
+  Promise.all([hashPass(p1,s1),hashPass(pin,s2)]).then(function(h){
+    S.users=[{username:user,role:"owner",passHash:h[0],salt:s1,displayName:owner}];
+    S.settings.pinHash=h[1];S.settings.pinSalt=s2;S.shop.owner=owner;
+    save();currentUser=S.users[0];showApp();
+  });
+}
+function doLogin(){
+  var user=document.getElementById("liUser").value.trim().toLowerCase();
+  var pw=document.getElementById("liPass").value;
+  var u=S.users.find(function(x){return x.username===user;});
+  if(!u)return gateMsg("Wrong username or password.");
+  hashPass(pw,u.salt).then(function(h){
+    if(h===u.passHash){currentUser=u;showApp();}
+    else gateMsg("Wrong username or password.");
+  });
+}
+function lock(){currentUser=null;draftItems=[];editingBillId=null;showGate();}
+
+/* ---------- Billing ---------- */
+function refreshCustDatalist(){
+  var dl=document.getElementById("custList");dl.innerHTML="";
+  S.customers.forEach(function(c){var o=document.createElement("option");o.value=c.name;dl.appendChild(o);});
+}
+function findCustomerByName(n){n=(n||"").trim().toLowerCase();return S.customers.find(function(c){return c.name.toLowerCase()===n;});}
+function findCustomerByPhone(p){p=(p||"").trim();return S.customers.find(function(c){return c.phone===p;});}
+function billTotal(){return r2(draftItems.reduce(function(a,it){return a+r2(it.qty*it.rate-it.discount);},0));}
+function renderBillItems(){
+  var tb=document.getElementById("billItems");tb.innerHTML="";
+  draftItems.forEach(function(it,i){
+    var tr=document.createElement("tr");
+    tr.innerHTML="<td>"+esc(it.name)+"</td><td><input type='number' min='0' step='0.01' value='"+it.qty+"' data-i='"+i+"' data-f='qty' style='width:70px'></td><td>"+it.mrp.toFixed(2)+"</td><td><input type='number' min='0' step='0.01' value='"+it.rate+"' data-i='"+i+"' data-f='rate' style='width:80px'></td><td><input type='number' min='0' step='0.01' value='"+it.discount+"' data-i='"+i+"' data-f='discount' style='width:70px'></td><td class='itTotal'>"+r2(it.qty*it.rate-it.discount).toFixed(2)+"</td><td><button class='danger' data-del='"+i+"'>✕</button></td>";
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("input").forEach(function(inp){
+    inp.onchange=function(){var i=+inp.dataset.i,f=inp.dataset.f;draftItems[i][f]=Math.max(0,+inp.value||0);renderBillItems();};
+  });
+  tb.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){draftItems.splice(+b.dataset.del,1);renderBillItems();};});
+  var t=billTotal();
+  document.getElementById("bTotal").value=t.toFixed(2);
+  var paid=+document.getElementById("bPaid").value||0;
+  document.getElementById("bBalance").value=r2(t-paid).toFixed(2);
+  document.getElementById("billNoLabel").textContent=editingBillId?("Editing bill "+esc(editingBillId)):"Next bill no. will be assigned on save";
+}
+function addProductToDraft(p){
+  var ex=draftItems.find(function(it){return it.productId===p.id;});
+  if(ex){ex.qty=r2(ex.qty+1);}else{draftItems.push({productId:p.id,name:p.name,brand:p.brand,pack:p.pack,qty:1,mrp:p.mrp,rate:p.mrp,discount:0});}
+  renderBillItems();
+}
+function nextBillNo(dateStr){
+  var yymm=dateStr.slice(2,4)+dateStr.slice(5,7);
+  var n=(S.counters[yymm]||0)+1;S.counters[yymm]=n;
+  return yymm+String(n).padStart(2,"0");
+}
+function checkPinIfNeeded(totalDisc,cb){
+  if(totalDisc<=+S.settings.discountLimit)return cb(true);
+  var pin=window.prompt("Discount ₹"+totalDisc.toFixed(2)+" is above the limit ₹"+(+S.settings.discountLimit).toFixed(2)+". Enter owner PIN:");
+  if(pin==null)return cb(false);
+  hashPass(pin,S.settings.pinSalt).then(function(h){cb(h===S.settings.pinHash);});
+}
+function saveBill(){
+  var msg=document.getElementById("billMsg");
+  var name=document.getElementById("bCustName").value.trim();
+  var phone=document.getElementById("bCustPhone").value.trim();
+  var date=document.getElementById("bDate").value||todayStr();
+  if(!name)return msg.innerHTML='<div class="alert">Enter a customer name.</div>';
+  if(!draftItems.length)return msg.innerHTML='<div class="alert">Add at least one item.</div>';
+  // oversell check (credit back own quantities when editing)
+  var editing=editingBillId?S.bills.find(function(b){return b.no===editingBillId;}):null;
+  for(var k=0;k<draftItems.length;k++){
+    var it=draftItems[k],p=S.products.find(function(x){return x.id===it.productId;});
+    if(!p)continue;
+    var avail=p.qty;
+    if(editing){var old=editing.items.find(function(o){return o.productId===it.productId;});if(old)avail+=old.qty;}
+    if(it.qty>avail)return msg.innerHTML='<div class="alert">Not enough stock of '+esc(it.name)+': available '+avail+', this bill needs '+it.qty+'.</div>';
+    if(it.qty<=0)return msg.innerHTML='<div class="alert">Quantity must be more than 0 for '+esc(it.name)+'.</div>';
+  }
+  var totalDisc=r2(draftItems.reduce(function(a,it){return a+it.discount;},0));
+  checkPinIfNeeded(totalDisc,function(ok){
+    if(!ok)return msg.innerHTML='<div class="alert">Wrong owner PIN — discount above the limit needs owner approval.</div>';
+    doSaveBill(name,phone,date,editing,msg);
+  });
+}
+function doSaveBill(name,phone,date,editing,msg){
+  var total=billTotal();
+  var paid=Math.min(+document.getElementById("bPaid").value||0,total);
+  var cust=findCustomerByName(name)||findCustomerByPhone(phone);
+  if(!cust){cust={id:uid(),name:name,phone:phone,address:"",dob:""};S.customers.push(cust);}
+  else{if(phone)cust.phone=phone;}
+  // credit back old stock when editing
+  if(editing){editing.items.forEach(function(o){var p=S.products.find(function(x){return x.id===o.productId;});if(p)p.qty=r2(p.qty+o.qty);});}
+  draftItems.forEach(function(it){var p=S.products.find(function(x){return x.id===it.productId;});if(p)p.qty=r2(p.qty-it.qty);});
+  var items=draftItems.map(function(it){return {productId:it.productId,name:it.name,qty:it.qty,mrp:it.mrp,rate:it.rate,discount:it.discount,total:r2(it.qty*it.rate-it.discount)};});
+  var no,oldNo;
+  if(editing){no=editing.no;var idx=S.bills.indexOf(editing);S.bills.splice(idx,1);}
+  else{no=nextBillNo(date);}
+  var bill={no:no,date:date,customerId:cust.id,customerName:name,phone:phone,items:items,total:total,paid:r2(paid),balance:r2(total-paid),status:r2(total-paid)===0?"Paid":(paid>0?"Partial":"Unpaid")};
+  S.bills.unshift(bill);
+  save();draftItems=[];editingBillId=null;
+  document.getElementById("bCustName").value="";document.getElementById("bCustPhone").value="";document.getElementById("bPaid").value=0;
+  renderBillItems();refreshCustDatalist();
+  msg.innerHTML='<div class="ok">Bill '+esc(no)+' saved. Total ₹'+total.toFixed(2)+', Paid ₹'+bill.paid.toFixed(2)+', Balance ₹'+bill.balance.toFixed(2)+'.</div>';
+  window._lastBill=bill;
+}
+function editBill(no){
+  var b=S.bills.find(function(x){return x.no===no;});if(!b)return;
+  editingBillId=no;
+  document.getElementById("bCustName").value=b.customerName;
+  document.getElementById("bCustPhone").value=b.phone||"";
+  document.getElementById("bDate").value=b.date;
+  document.getElementById("bPaid").value=b.paid;
+  draftItems=b.items.map(function(it){return {productId:it.productId,name:it.name,qty:it.qty,mrp:it.mrp,rate:it.rate,discount:it.discount};});
+  showTab("Billing");renderBillItems();
+}
+function billHtml(b){
+  var rows=b.items.map(function(it){return "<tr><td>"+esc(it.name)+"</td><td>"+it.qty+"</td><td>"+it.rate.toFixed(2)+"</td><td>"+it.total.toFixed(2)+"</td></tr>";}).join("");
+  return '<div class="bill"><h2>'+esc(S.shop.name)+'</h2><p>'+esc(S.shop.address)+'<br>Ph: '+esc(S.shop.phones)+'</p><hr>'+
+  '<p>Bill No: <b>'+esc(b.no)+'</b> &nbsp; Date: '+esc(b.date)+'<br>Name: '+esc(b.customerName)+' &nbsp; Phone: '+esc(b.phone||"")+'</p>'+
+  '<table><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amt</th></tr>'+rows+'</table><hr>'+
+  '<p style="text-align:right">TOTAL: ₹'+b.total.toFixed(2)+'<br>PAID: ₹'+b.paid.toFixed(2)+'<br>BALANCE: ₹'+b.balance.toFixed(2)+'</p>'+
+  '<p>For, '+esc(S.shop.name)+'</p></div>';
+}
+function printBill(b){
+  document.getElementById("printArea").innerHTML=billHtml(b);
+  window.print();
+}
+/* ---------- Orders ---------- */
+function listHtml(rows,showFn,key){
+  var n=listShow[key]||4;
+  var html=rows.slice(0,n).map(showFn).join("");
+  if(rows.length>n)html+='<button class="ghost" data-more="'+key+'">More ('+(rows.length-n)+' remaining)</button>';
+  return html;
+}
+function renderOrders(){
+  var bills=S.bills.filter(function(b){return orderFilter==="all"||b.status===orderFilter;});
+  var el=document.getElementById("ordersList");
+  el.innerHTML=listHtml(bills,function(b){
+    return '<div class="card"><b>Bill '+esc(b.no)+'</b> · '+esc(b.date)+' · '+esc(b.customerName)+' — Total ₹'+b.total.toFixed(2)+', Paid ₹'+b.paid.toFixed(2)+', Balance ₹'+b.balance.toFixed(2)+' ('+esc(b.status)+') '+
+    '<button data-edit="'+esc(b.no)+'">Edit</button> <button class="secondary" data-print="'+esc(b.no)+'">Print</button> '+
+    (b.balance>0?'<span>Receive ₹ <input type="number" min="0" step="0.01" style="width:90px" data-pay="'+esc(b.no)+'" placeholder="amount"> <button data-recv="'+esc(b.no)+'">Receive</button></span>':"")+'</div>';
+  },"orders");
+  el.querySelectorAll("[data-more]").forEach(function(btn){btn.onclick=function(){listShow[btn.dataset.more]=(listShow[btn.dataset.more]||4)+10;renderOrders();};});
+  el.querySelectorAll("[data-edit]").forEach(function(btn){btn.onclick=function(){editBill(btn.dataset.edit);};});
+  el.querySelectorAll("[data-print]").forEach(function(btn){btn.onclick=function(){var b=S.bills.find(function(x){return x.no===btn.dataset.print;});printBill(b);};});
+  el.querySelectorAll("[data-recv]").forEach(function(btn){btn.onclick=function(){
+    var b=S.bills.find(function(x){return x.no===btn.dataset.recv;});
+    var inp=el.querySelector('[data-pay="'+btn.dataset.recv+'"]');
+    var amt=+inp.value||0;
+    if(amt<=0)return alert("Enter an amount.");
+    if(amt>b.balance)return alert("Cannot accept more than the pending balance ₹"+b.balance.toFixed(2)+".");
+    b.paid=r2(b.paid+amt);b.balance=r2(b.total-b.paid);b.status=b.balance===0?"Paid":"Partial";save();renderOrders();
+  };});
+}
+/* ---------- Today's Bills ---------- */
+function renderDayBills(){
+  var d=document.getElementById("dayPick").value||todayStr();
+  var bills=S.bills.filter(function(b){return b.date===d;});
+  var tot=r2(bills.reduce(function(a,b){return a+b.total;},0));
+  document.getElementById("dayBills").innerHTML="<p><b>"+esc(d)+"</b> — "+bills.length+" bill(s), total ₹"+tot.toFixed(2)+"</p>"+
+    listHtml(bills,function(b){return '<div class="card">Bill '+esc(b.no)+' · '+esc(b.customerName)+' · ₹'+b.total.toFixed(2)+' · '+esc(b.status)+' <button data-edit="'+esc(b.no)+'">Open</button></div>';},"day");
+  document.querySelectorAll("#dayBills [data-edit]").forEach(function(btn){btn.onclick=function(){editBill(btn.dataset.edit);};});
+  document.querySelectorAll("#dayBills [data-more]").forEach(function(btn){btn.onclick=function(){listShow[btn.dataset.more]=(listShow[btn.dataset.more]||4)+10;renderDayBills();};});
+}
+/* ---------- Stock ---------- */
+function renderStock(){
+  var low=S.products.filter(function(p){return p.qty<+S.settings.lowStock;});
+  document.getElementById("lowStockAlert").innerHTML=low.length?'<div class="alert">Low stock: '+low.map(function(p){return esc(p.name)+" ("+p.qty+" left)";}).join(", ")+'</div>':"";
+  var el=document.getElementById("stockList");
+  el.innerHTML=listHtml(S.products,function(p){
+    return '<div class="card"><b>'+esc(p.name)+'</b> · '+esc(p.brand||"")+' · '+esc(p.pack||"")+' — MRP ₹'+p.mrp.toFixed(2)+
+    (isOwner()?' · Purchase ₹'+p.purchasePrice.toFixed(2):"")+' · Stock: <b>'+p.qty+'</b> '+
+    (isOwner()?'<button data-addqty="'+p.id+'">+ Stock in</button> <button class="danger" data-delprod="'+p.id+'">Delete</button>':"")+'</div>';
+  },"stock");
+  el.querySelectorAll("[data-more]").forEach(function(btn){btn.onclick=function(){listShow[btn.dataset.more]=(listShow[btn.dataset.more]||4)+10;renderStock();};});
+  el.querySelectorAll("[data-addqty]").forEach(function(btn){btn.onclick=function(){
+    var q=+window.prompt("How many to add to stock?")||0;if(q<=0)return;
+    var p=S.products.find(function(x){return x.id===btn.dataset.addqty;});p.qty=r2(p.qty+q);save();renderStock();
+  };});
+  el.querySelectorAll("[data-delprod]").forEach(function(btn){btn.onclick=function(){
+    if(!confirm("Delete this product?"))return;
+    S.products=S.products.filter(function(x){return x.id!==btn.dataset.delprod;});save();renderStock();
+  };});
+}
+
+/* ---------- Suppliers ---------- */
+function supplierBalance(id){
+  var b=r2(S.supplierTxns.filter(function(t){return t.supplierId===id&&t.type==="bill";}).reduce(function(a,t){return a+t.amount;},0));
+  var p=r2(S.supplierTxns.filter(function(t){return t.supplierId===id&&t.type==="payment";}).reduce(function(a,t){return a+t.amount;},0));
+  return r2(b-p);
+}
+function renderSuppliers(){
+  var sel=document.getElementById("supSel");sel.innerHTML="";
+  S.suppliers.forEach(function(s){var o=document.createElement("option");o.value=s.id;o.textContent=s.name;sel.appendChild(o);});
+  var el=document.getElementById("supList");
+  el.innerHTML=listHtml(S.suppliers,function(s){
+    var tx=S.supplierTxns.filter(function(t){return t.supplierId===s.id;});
+    return '<div class="card"><b>'+esc(s.name)+'</b> · '+esc(s.phone||"")+' — Balance owed: ₹'+supplierBalance(s.id).toFixed(2)+
+    '<br><span class="muted">'+tx.map(function(t){return esc(t.type)+" ₹"+t.amount.toFixed(2)+" ("+esc(t.date)+(t.note?" — "+esc(t.note):"")+")";}).join("<br>")+'</span></div>';
+  },"sup");
+  el.querySelectorAll("[data-more]").forEach(function(btn){btn.onclick=function(){listShow[btn.dataset.more]=(listShow[btn.dataset.more]||4)+10;renderSuppliers();};});
+}
+/* ---------- Customers ---------- */
+function customerBalance(id){return r2(S.bills.filter(function(b){return b.customerId===id;}).reduce(function(a,b){return a+b.balance;},0));}
+function renderCustomers(){
+  var el=document.getElementById("custListDiv");
+  el.innerHTML=listHtml(S.customers,function(c){
+    var tot=S.bills.filter(function(b){return b.customerId===c.id;}).length;
+    return '<div class="card"><b>'+esc(c.name)+'</b> · '+esc(c.phone||"")+' — '+tot+' bill(s), pending ₹'+customerBalance(c.id).toFixed(2)+' <button data-prof="'+c.id+'">Profile</button></div>';
+  },"cust");
+  el.querySelectorAll("[data-more]").forEach(function(btn){btn.onclick=function(){listShow[btn.dataset.more]=(listShow[btn.dataset.more]||4)+10;renderCustomers();};});
+  el.querySelectorAll("[data-prof]").forEach(function(btn){btn.onclick=function(){showCustomerProfile(btn.dataset.prof);};});
+}
+function showCustomerProfile(id){
+  var c=S.customers.find(function(x){return x.id===id;});if(!c)return;
+  var bills=S.bills.filter(function(b){return b.customerId===id;});
+  document.getElementById("custProfile").innerHTML='<div class="card"><h3>'+esc(c.name)+'</h3><p>Phone: '+esc(c.phone||"")+' · DOB: '+esc(c.dob||"—")+' · Pending balance: ₹'+customerBalance(id).toFixed(2)+'</p>'+
+  '<label>Date of birth (for birthday reminders)</label><input type="date" id="custDob" value="'+esc(c.dob||"")+'"> <button id="saveDobBtn">Save DOB</button>'+
+  bills.map(function(b){return '<div>Bill '+esc(b.no)+' · '+esc(b.date)+' · ₹'+b.total.toFixed(2)+' · '+esc(b.status)+' · Balance ₹'+b.balance.toFixed(2)+'</div>';}).join("")+'</div>';
+  document.getElementById("saveDobBtn").onclick=function(){c.dob=document.getElementById("custDob").value;save();updateBell();showCustomerProfile(id);};
+}
+/* ---------- Reports ---------- */
+function rangeDates(){
+  var r=document.getElementById("repRange").value;
+  var from=document.getElementById("repFrom").value,to=document.getElementById("repTo").value;
+  var t=todayStr();
+  if(r==="custom")return{from:from||t,to:to||t};
+  if(r==="day")return{from:t,to:t};
+  if(r==="month")return{from:t.slice(0,7)+"-01",to:t};
+  if(r==="quarter"){var m=+t.slice(5,7);var qm=Math.floor((m-1)/3)*3+1;return{from:t.slice(0,4)+"-"+String(qm).padStart(2,"0")+"-01",to:t};}
+  if(r==="half"){var m2=+t.slice(5,7);var hm=m2<=6?1:7;return{from:t.slice(0,4)+"-"+String(hm).padStart(2,"0")+"-01",to:t};}
+  return{from:t.slice(0,4)+"-01-01",to:t};
+}
+function runReport(){
+  var rg=rangeDates();
+  var bills=S.bills.filter(function(b){return b.date>=rg.from&&b.date<=rg.to;});
+  var sales=r2(bills.reduce(function(a,b){return a+b.total;},0));
+  var purchases=r2(S.supplierTxns.filter(function(t){return t.type==="bill"&&t.date>=rg.from&&t.date<=rg.to;}).reduce(function(a,t){return a+t.amount;},0));
+  var supPay=r2(S.supplierTxns.filter(function(t){return t.type==="payment"&&t.date>=rg.from&&t.date<=rg.to;}).reduce(function(a,t){return a+t.amount;},0));
+  var exp=r2(S.expenses.filter(function(e){return e.date>=rg.from&&e.date<=rg.to;}).reduce(function(a,e){return a+e.amount;},0));
+  var stockVal=r2(S.products.reduce(function(a,p){return a+p.qty*p.purchasePrice;},0));
+  var pendCredit=r2(S.bills.reduce(function(a,b){return a+b.balance;},0));
+  var profit=r2(sales-purchases-exp);
+  var byProd={};
+  bills.forEach(function(b){b.items.forEach(function(it){byProd[it.name]=(byProd[it.name]||0)+it.total;});});
+  var prodRows=Object.keys(byProd).sort().map(function(k){return "<tr><td>"+esc(k)+"</td><td>₹"+byProd[k].toFixed(2)+"</td></tr>";}).join("");
+  document.getElementById("repOut").innerHTML=
+   '<h3 data-rep="sales">Sales: ₹'+sales.toFixed(2)+' ('+bills.length+' bills, '+esc(rg.from)+' to '+esc(rg.to)+')</h3>'+
+   '<h3 data-rep="product">Product-wise sales</h3><table><tr><th>Product</th><th>Sales</th></tr>'+prodRows+'</table>'+
+   '<h3 data-rep="stock">Stock value: ₹'+stockVal.toFixed(2)+'</h3>'+
+   '<h3 data-rep="credit">Pending credit (udhaar): ₹'+pendCredit.toFixed(2)+'</h3>'+
+   '<h3 data-rep="suppay">Supplier payments in range: ₹'+supPay.toFixed(2)+' (supplier bills: ₹'+purchases.toFixed(2)+')</h3>'+
+   '<h3 data-rep="profit">Profit (Sales − Purchases − Expenses): ₹'+profit.toFixed(2)+'</h3>'+
+   '<p class="muted">Expenses in range: ₹'+exp.toFixed(2)+'. Add an expense in Settings → Reports is read-only here; expenses are recorded via the expense box below.</p>'+
+   '<div class="row"><div><label>Expense date</label><input type="date" id="expDate" value="'+todayStr()+'"></div><div><label>Category</label><input id="expCat" placeholder="e.g. Electricity"></div><div><label>Amount ₹</label><input id="expAmt" type="number" min="0" step="0.01"></div></div><button id="addExpBtn">Add expense</button>';
+  document.getElementById("addExpBtn").onclick=function(){
+    var a=+document.getElementById("expAmt").value||0;if(a<=0)return alert("Enter an amount.");
+    S.expenses.push({id:uid(),date:document.getElementById("expDate").value||todayStr(),category:document.getElementById("expCat").value.trim()||"General",amount:r2(a)});
+    save();runReport();
+  };
+  window._lastReport={sales:sales,purchases:purchases,expenses:exp,profit:profit,stockValue:stockVal,pendingCredit:pendCredit,supplierPayments:supPay,billCount:bills.length};
+}
+/* ---------- Settings / backup ---------- */
+function renderSettings(){
+  document.getElementById("setName").value=S.shop.name;
+  document.getElementById("setAddr").value=S.shop.address;
+  document.getElementById("setPhones").value=S.shop.phones;
+  document.getElementById("setDisc").value=S.settings.discountLimit;
+  document.getElementById("setLow").value=S.settings.lowStock;
+  document.getElementById("setPin").value="";
+  var ul=document.getElementById("userList");
+  ul.innerHTML=S.users.map(function(u){
+    return '<div>'+esc(u.username)+' ('+esc(u.role)+') '+(u.username!==currentUser.username?'<button class="danger" data-deluser="'+esc(u.username)+'">Delete</button>':" (you)")+'</div>';
+  }).join("");
+  ul.querySelectorAll("[data-deluser]").forEach(function(btn){btn.onclick=function(){
+    var name=btn.dataset.deluser;
+    var owners=S.users.filter(function(u){return u.role==="owner";});
+    var target=S.users.find(function(u){return u.username===name;});
+    if(target.role==="owner"&&owners.length<=1)return alert("Cannot delete the last Owner.");
+    S.users=S.users.filter(function(u){return u.username!==name;});save();renderSettings();
+  };});
+}
+function validateBackup(obj){
+  if(!obj||typeof obj!=="object")return false;
+  var keys=["shop","settings","users","products","customers","bills","suppliers","supplierTxns","expenses","counters"];
+  return keys.every(function(k){return k in obj;})&&Array.isArray(obj.users)&&Array.isArray(obj.bills)&&Array.isArray(obj.products);
+}
+function restoreFromText(txt){
+  var msg=document.getElementById("backupMsg");
+  var obj;try{obj=JSON.parse(txt);}catch(e){msg.innerHTML='<div class="alert">Invalid backup: not valid JSON. Live data untouched.</div>';return false;}
+  if(!validateBackup(obj)){msg.innerHTML='<div class="alert">Invalid backup: wrong shape. Live data untouched.</div>';return false;}
+  var old=JSON.stringify(S);
+  S=obj;
+  if(!save()){S=JSON.parse(old);msg.innerHTML='<div class="alert">Save failed — live data restored.</div>';return false;}
+  msg.innerHTML='<div class="ok">Backup restored: '+obj.bills.length+' bills, '+obj.customers.length+' customers, '+obj.products.length+' products.</div>';
+  renderSettings();return true;
+}
+/* ---------- Notifications ---------- */
+function updateBell(){
+  var notes=[];
+  var t=todayStr();
+  S.customers.forEach(function(c){if(c.dob&&c.dob.slice(5)===t.slice(5))notes.push("🎂 Birthday today: "+c.name+" — <a href='#' data-wa='"+esc(c.phone||"")+"'>send wishes</a>");});
+  S.bills.filter(function(b){return b.balance>0;}).slice(0,5).forEach(function(b){notes.push("💰 Pending credit ₹"+b.balance.toFixed(2)+" — "+b.customerName+" (Bill "+b.no+")");});
+  S.products.filter(function(p){return p.qty<+S.settings.lowStock;}).forEach(function(p){notes.push("📦 Low stock: "+p.name+" ("+p.qty+" left)");});
+  document.getElementById("bellBadge").textContent=notes.length;
+  var drop=document.getElementById("bellDrop");
+  drop.innerHTML=notes.length?notes.map(function(n){return "<div style='padding:4px 0'>"+n+"</div>";}).join(""):"<div>No notifications.</div>";
+  drop.querySelectorAll("[data-wa]").forEach(function(a){a.onclick=function(e){e.preventDefault();var ph=a.dataset.wa.replace(/\D/g,"");if(ph)window.open("https://wa.me/"+ph+"?text="+encodeURIComponent("Happy Birthday! — Sharma General Store"),"_blank");};});
+}
+/* ---------- Wiring ---------- */
+function init(){
+  load();
+  document.getElementById("setupBtn").onclick=doSetup;
+  document.getElementById("loginBtn").onclick=doLogin;
+  document.getElementById("liPass").addEventListener("keydown",function(e){if(e.key==="Enter")doLogin();});
+  document.getElementById("lockBtn").onclick=lock;
+  document.getElementById("bellBtn").onclick=function(){var d=document.getElementById("bellDrop");d.style.display=d.style.display==="block"?"none":"block";};
+  document.getElementById("prodSearch").addEventListener("input",function(){
+    var q=this.value.trim().toLowerCase();var res=document.getElementById("prodResults");
+    if(!q){res.innerHTML="";return;}
+    var hits=S.products.filter(function(p){return p.name.toLowerCase().indexOf(q)>-1;}).slice(0,6);
+    res.innerHTML=hits.map(function(p){return '<div class="card" style="cursor:pointer" data-pid="'+p.id+'"><b>'+esc(p.name)+'</b> · '+esc(p.brand||"")+' '+esc(p.pack||"")+' · MRP ₹'+p.mrp.toFixed(2)+' · Stock '+p.qty+'</div>';}).join("")||'<p class="muted">No match.</p>';
+    res.querySelectorAll("[data-pid]").forEach(function(d){d.onclick=function(){var p=S.products.find(function(x){return x.id===d.dataset.pid;});addProductToDraft(p);res.innerHTML="";document.getElementById("prodSearch").value="";};});
+  });
+  document.getElementById("bCustName").addEventListener("change",function(){
+    var c=findCustomerByName(this.value);if(c)document.getElementById("bCustPhone").value=c.phone||"";
+  });
+  document.getElementById("bCustPhone").addEventListener("change",function(){
+    var c=findCustomerByPhone(this.value);if(c)document.getElementById("bCustName").value=c.name;
+  });
+  document.getElementById("bPaid").addEventListener("input",renderBillItems);
+  document.getElementById("addItemBtn").onclick=function(){
+    draftItems.push({productId:null,name:"",qty:1,mrp:0,rate:0,discount:0});
+    // free-text row: prompt for a product name not in stock
+    var nm=window.prompt("Item name (leave blank to pick from search instead):");
+    if(nm){draftItems[draftItems.length-1].name=nm;}
+    renderBillItems();
+  };
+  document.getElementById("saveBillBtn").onclick=saveBill;
+  document.getElementById("printBillBtn").onclick=function(){if(window._lastBill)printBill(window._lastBill);else alert("Save a bill first, then print.");};
+  document.querySelectorAll("#tab-Orders [data-f]").forEach(function(b){b.onclick=function(){orderFilter=b.dataset.f;renderOrders();};});
+  document.getElementById("dayPick").addEventListener("change",renderDayBills);
+  document.getElementById("addStockBtn").onclick=function(){
+    var name=document.getElementById("sName").value.trim();if(!name)return alert("Enter a product name.");
+    var ex=S.products.find(function(p){return p.name.toLowerCase()===name.toLowerCase();});
+    var rec={name:name,brand:document.getElementById("sBrand").value.trim(),pack:document.getElementById("sPack").value.trim(),mrp:+document.getElementById("sMrp").value||0,purchasePrice:+document.getElementById("sPrice").value||0,qty:+document.getElementById("sQty").value||0};
+    if(ex){Object.assign(ex,rec);}else{rec.id=uid();S.products.push(rec);}
+    save();renderStock();
+  };
+  document.getElementById("addSupBtn").onclick=function(){
+    var n=document.getElementById("supName").value.trim();if(!n)return alert("Enter a supplier name.");
+    S.suppliers.push({id:uid(),name:n,phone:document.getElementById("supPhone").value.trim()});save();renderSuppliers();
+  };
+  document.getElementById("addSupTxnBtn").onclick=function(){
+    var sid=document.getElementById("supSel").value;if(!sid)return alert("Add a supplier first.");
+    var amt=+document.getElementById("supAmt").value||0;if(amt<=0)return alert("Enter an amount.");
+    var type=document.getElementById("supType").value;
+    if(type==="payment"&&amt>supplierBalance(sid))return document.getElementById("supMsg").innerHTML='<div class="alert">Cannot pay more than the balance owed ₹'+supplierBalance(sid).toFixed(2)+'.</div>';
+    S.supplierTxns.push({id:uid(),supplierId:sid,type:type,amount:r2(amt),date:todayStr(),note:document.getElementById("supNote").value.trim()});
+    save();document.getElementById("supMsg").innerHTML='<div class="ok">Saved.</div>';renderSuppliers();
+  };
+  document.getElementById("runRepBtn").onclick=runReport;
+  document.getElementById("saveSetBtn").onclick=function(){
+    S.shop.name=document.getElementById("setName").value.trim()||S.shop.name;
+    S.shop.address=document.getElementById("setAddr").value.trim();
+    S.shop.phones=document.getElementById("setPhones").value.trim();
+    S.settings.discountLimit=+document.getElementById("setDisc").value||0;
+    S.settings.lowStock=+document.getElementById("setLow").value||0;
+    var pin=document.getElementById("setPin").value.trim();
+    var done=function(){save();document.getElementById("setMsg").innerHTML='<div class="ok">Settings saved.</div>';};
+    if(pin){if(!/^\d{4,6}$/.test(pin))return document.getElementById("setMsg").innerHTML='<div class="alert">PIN must be 4–6 digits.</div>';
+      var s2=salt();hashPass(pin,s2).then(function(h){S.settings.pinHash=h;S.settings.pinSalt=s2;done();});}
+    else done();
+  };
+  document.getElementById("addUserBtn").onclick=function(){
+    var u=document.getElementById("newUser").value.trim().toLowerCase();
+    var pw=document.getElementById("newPass").value;
+    if(!u||pw.length<4)return document.getElementById("userMsg").innerHTML='<div class="alert">Username and a password of 4+ characters are required.</div>';
+    if(S.users.some(function(x){return x.username===u;}))return document.getElementById("userMsg").innerHTML='<div class="alert">Username already exists.</div>';
+    var s1=salt();hashPass(pw,s1).then(function(h){
+      S.users.push({username:u,role:document.getElementById("newRole").value,passHash:h,salt:s1});
+      save();document.getElementById("userMsg").innerHTML='<div class="ok">Login created for '+esc(u)+'.</div>';renderSettings();
+    });
+  };
+  document.getElementById("dlBackupBtn").onclick=function(){
+    var blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="sharma-general-store-backup.json";a.click();
+  };
+  document.getElementById("showBackupBtn").onclick=function(){document.getElementById("backupText").value=JSON.stringify(S);};
+  document.getElementById("restoreBtn").onclick=function(){restoreFromText(document.getElementById("backupText").value);};
+  document.getElementById("restoreFile").addEventListener("change",function(){
+    var f=this.files[0];if(!f)return;
+    var r=new FileReader();r.onload=function(){restoreFromText(r.result);};r.readAsText(f);
+  });
+  showGate();
+}
+if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",init);}else{init();}
+</script>
+</body>
+</html>
